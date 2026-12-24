@@ -45,8 +45,15 @@ fi
 # sweeping mail every minute) now loses that race every night: agent-ayal went
 # 2026-09-26..28 with its archive built and never copied out. Anything else —
 # a permission error, a failure with no such list — still fails the run.
+#
+# Hermes prints the first 10 files, then "... and N more". That line is not an
+# error of its own, so it is dropped before the check; without that, every night
+# with 11 or more vanished files failed (agent-ayal, 6 nights in 2026-11/12).
+# The files past the cut can't be checked: list_cut_short lets the log say so.
+CUT_SHORT='^[[:space:]]*\.\.\. and [0-9][0-9]* more$'
+list_cut_short() { printf '%s\n' "$1" | grep -q "$CUT_SHORT"; }
 only_vanished() {
-    lines=$(printf '%s\n' "$1" | sed -n '/could not be added:/,$p' | sed '1d;/^[[:space:]]*$/d')
+    lines=$(printf '%s\n' "$1" | sed -n '/could not be added:/,$p' | sed '1d;/^[[:space:]]*$/d' | grep -v "$CUT_SHORT")
     [ -n "$lines" ] && ! printf '%s\n' "$lines" | grep -qv 'No such file or directory'
 }
 
@@ -58,6 +65,9 @@ for c in $containers; do
     elif only_vanished "$out" && docker exec "$c" test -s "$TMP_ZIP"; then
         ok=1
         echo "backup-agents: $c: files vanished during the backup; keeping the archive without them"
+        if list_cut_short "$out"; then
+            echo "backup-agents: $c: hermes cut its list short; the files it left out were not checked"
+        fi
     fi
     printf '%s\n' "$out"
     if [ -n "$ok" ] && docker cp "$c:$TMP_ZIP" "$DEST/$c-$STAMP.zip"; then

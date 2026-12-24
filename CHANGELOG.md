@@ -11,6 +11,18 @@ explicitly under **Changed**, with what to do about it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Agent backups survive more than 10 vanished files.** `hermes backup` lists
+  the first 10 files it could not add, then prints `... and N more`.
+  `backup-agents.sh` read that line as a real error, so a night with 11 or more
+  vanished files failed and its archive was never copied out. The line is now
+  accepted when every listed file is missing (ENOENT), and the log says the
+  list was cut short, because the files past the cut can't be checked.
+  Reinstall with `install -m 755
+  /opt/brainkit/deploy/agents-box/backup-agents.sh
+  /usr/local/sbin/backup-agents.sh` — upgrades do not refresh it.
+
 ## [0.9.2] - 2026-10-30
 
 ### Fixed
